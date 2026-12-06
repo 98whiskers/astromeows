@@ -1,7 +1,13 @@
-// ignore_for_file: non_constant_identifier_names
+// ignore_for_file: constant_identifier_names, non_constant_identifier_names
 
 import 'package:flutter/material.dart';
 import 'dart:math';
+
+enum GameStatus {
+  ongoing,
+  won,
+  lost,
+}
 
 enum DeckKind {
   navigator(1, 4),
@@ -53,6 +59,21 @@ class _GameScreenState extends State<GameScreen> {
   int goal = 30;
 
   int get crewValue => _crew.fold(0, (sum, card) => sum + card); // combined face values of all recruited crew members
+
+  String message = "Recruit a crew!"; // comment/info on whatever is currently happening
+
+  int bursts = 0; // track how many times player went over creew limits for bonus challenges
+
+  GameStatus get gameStatus {
+    if (position >= goal) { return GameStatus.won; }
+    if (fuel <= 0) { return GameStatus.lost; }
+    return GameStatus.ongoing;
+  }
+
+  bool get isGameOver => gameStatus != GameStatus.ongoing;
+  bool get isOverloaded => crewValue > MAX_CREW_VALUE;
+  bool get canRecruit => !isGameOver && crewValue < MAX_CREW_VALUE;
+  bool get canFly => !isGameOver && !isOverloaded && _crew.isNotEmpty;
   
   @override
   void initState() {
@@ -95,10 +116,36 @@ class _GameScreenState extends State<GameScreen> {
   }
 
   void _recruit(DeckKind kind){
-    if (crewValue >= MAX_CREW_VALUE) return;
+    if (!canRecruit) return;
 
     setState(() {
-      _crew.add(_drawCard(kind));
+      final int card = _drawCard(kind);
+      _crew.add(card);
+
+      if (isOverloaded) {
+        fuel--;
+        bursts++;
+        message = "Overload! Fuel lost.";
+        _nextRound();
+      } else {
+        message = "Recruited crew member: $card";
+      }
+    });
+  }
+
+  void _fly() {
+    if (!canFly) return;
+
+    setState(() {
+      final int previousPosition = position;
+
+      position = min<int>(goal, position + crewValue);
+      fuel--;
+
+      final int distance = position - previousPosition;
+      message = "Travelled $distance fields.";
+
+      _nextRound();
     });
   }
 
@@ -108,6 +155,35 @@ class _GameScreenState extends State<GameScreen> {
       _crew.clear();
       _crew.add(BASE_VALUE);
     });
+  }
+
+  void _resetGame() {
+    setState(() {
+      fuel = 6;
+      position = 0;
+      round = 1;
+      research = 0;
+      bursts = 0;
+      message = "Recruit a crew!";
+      
+      _crew.clear();
+      _crew.add(BASE_VALUE);
+
+      _navigatorDeck.clear();
+      _navigatorDeck.addAll(_createDeck(DeckKind.navigator));
+      _engineerDeck.clear();
+      _engineerDeck.addAll(_createDeck(DeckKind.engineer));
+    });
+  }
+
+  // start every new turn with a random engineer card and clear previous crew
+  void _nextRound() {
+    if (isGameOver) return;
+
+    round++;
+
+    _crew.clear();
+    _crew.add(_drawCard(DeckKind.engineer));
   }
 
   @override
@@ -143,21 +219,33 @@ class _GameScreenState extends State<GameScreen> {
             const SizedBox(height: 16),
             Text("Navigators: ${_navigatorDeck.length} cards"),
             ElevatedButton(
-              onPressed: crewValue >= MAX_CREW_VALUE ? null : () => _recruit(DeckKind.navigator),
+              onPressed: canRecruit ? () => _recruit(DeckKind.navigator) : null,
               child: const Text("Recruit Navigator (1-4)")
             ),
 
             const SizedBox(height: 16),
-            Text("Navigators: ${_engineerDeck.length} cards"),
+            Text("Engineers: ${_engineerDeck.length} cards"),
             ElevatedButton(
-              onPressed: crewValue >= MAX_CREW_VALUE ? null : () => _recruit(DeckKind.engineer),
-              child: const Text("Recruit Engineer (1-4)")
+              onPressed: canRecruit ? () => _recruit(DeckKind.engineer) : null,
+              child: const Text("Recruit Engineer (5-10)")
             ),
 
-            ElevatedButton(
-              onPressed: _resetCrew,
-              child: const Text("Reset Crew")
-            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: canFly ? _fly : null,
+               child: Text("Fly $crewValue fields")
+              ),
+
+              const SizedBox(height: 16),
+              Text(message),
+
+              if (!isGameOver) OutlinedButton(onPressed: _resetGame, child: const Text("Reset Game")),
+              if (isGameOver) ...[
+                const SizedBox(height: 24),
+
+                Text(gameStatus == GameStatus.won ? "Mission Completed!" : "Mission failed..."),
+                ElevatedButton(onPressed: _resetGame, child: const Text("Play Again")),
+              ],
           ],
       ),)
     );

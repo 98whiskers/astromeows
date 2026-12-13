@@ -38,6 +38,7 @@ class _GameScreenState extends State<GameScreen> {
 
   void _fly() { setState(_game.fly); }
   void _reset() { setState(_game.reset); }
+  void _selectLanding(int field) { setState(() => _game.selectLanding(field)); }
 
   @override
   Widget build(BuildContext context) {
@@ -56,14 +57,36 @@ class _GameScreenState extends State<GameScreen> {
                   children: [
                     GameInfo(round: _game.round, fuel: _game.fuel, goal: _game.goal, position: _game.position, research: _game.research),
                     const SizedBox(height: 16),
-                    Expanded(child: SpaceBoard(goal: _game.goal, position: _game.position))
+                    Expanded(child: SpaceBoard(goal: _game.goal, position: _game.position, reachableFields: _game.reachableFields, selectedLanding: _game.selectedLanding, onFieldSelected: _selectLanding,))
                   ],
                 )
               ),
               const SizedBox(width: 16),
               const VerticalDivider(),
               const SizedBox(width: 16),
-              Expanded(flex: 2, child: CrewPanel(crew: _game.crew, crewValue: _game.crewValue, maxCrewValue: Game.MAX_CREW_VALUE, navigatorRemaining: _game.navigatorRemaining, engineerRemaining: _game.engineerRemaining, canRecruit: _game.canRecruit, canFly: _game.canFly, message: _game.message, gameStatus: _game.gameStatus, onFly: _fly, onRecruit: _recruit, onReset: _reset))
+              Expanded(
+                flex: 2,
+                child: 
+                  CrewPanel(
+                    crew: _game.crew,
+                    crewValue: _game.crewValue,
+                    maxCrewValue: Game.MAX_CREW_VALUE,
+                    navigatorRemaining: _game.navigatorRemaining,
+                    engineerRemaining: _game.engineerRemaining,
+                    canRecruit: _game.canRecruit,
+                    canFly: _game.canFly,
+                    message: _game.message,
+                    gameStatus: _game.gameStatus,
+                    reachableFields: _game.reachableFields,
+                    selectedLanding: _game.selectedLanding,
+                    selectedFlightDistance: _game.selectedFlightDistance,
+
+                    onRecruit: _recruit,
+                    onFly: _fly,
+                    onReset: _reset,
+                    onLandingSelected: _selectLanding,
+                  ),
+              )
             ],
           )
         ),

@@ -16,6 +16,7 @@ class Game {
   // constants
   static const int BASE_VALUE = 5; // default start face value
   static const int MAX_CREW_VALUE = 21; // turn loss condition
+  static const int NAVIGATION_TOLERANCE = 2; // in what range player can chose a landing spot 
 
   // card decks
   late final Deck _navigatorDeck;
@@ -30,6 +31,8 @@ class Game {
   int _busts = 0;
   String _message = "Recruit a crew!"; // comment/info on whatever is currently happening
 
+  int? _selectedLanding;
+
   // constructor
   Game({
     required this.level, Random? random
@@ -38,6 +41,7 @@ class Game {
 
     _navigatorDeck = Deck(kind: DeckKind.navigator, random: rng);
     _engineerDeck = Deck(kind: DeckKind.engineer, random: rng);
+    _updateLandingSelection();
   }
 
   int get fuel => _fuel;
@@ -48,6 +52,22 @@ class Game {
   int get goal => level.fields;
   String get message => _message;
   List<int> get crew => List.unmodifiable(_crew);
+
+  int get navigationTolerance => NAVIGATION_TOLERANCE; // should be manipulatable(manipulable??) through items  
+  int get minFlightDistance => max<int>(1, crewValue - navigationTolerance);
+  int get maxFlightDistance => crewValue;
+  List<int> get reachableFields {
+    if (isGameOver || isOverloaded || _crew.isEmpty) { return const []; }
+    final int firstField = min<int>(goal, _position + minFlightDistance);
+    final int lastField = min<int>(goal, _position + maxFlightDistance);
+    return [for (int field = firstField; field <= lastField; field++) field];
+  }
+  int? get selectedLanding => _selectedLanding;
+  int get selectedFlightDistance {
+    final int? landing = _selectedLanding;
+    if (landing == null) return 0;
+    return landing - _position;
+  }
 
   int get navigatorRemaining => _navigatorDeck.remaining;
   int get engineerRemaining => _engineerDeck.remaining;
@@ -62,7 +82,7 @@ class Game {
   bool get isGameOver => gameStatus != GameStatus.ongoing;
   bool get isOverloaded => crewValue > MAX_CREW_VALUE;
   bool get canRecruit => !isGameOver && crewValue < MAX_CREW_VALUE;
-  bool get canFly => !isGameOver && !isOverloaded && _crew.isNotEmpty;
+  bool get canFly => !isGameOver && !isOverloaded && _crew.isNotEmpty && _selectedLanding != null && reachableFields.contains(_selectedLanding);
 
   // helpers
   Deck _getDeck(DeckKind kind) {
@@ -72,14 +92,22 @@ class Game {
     };
   }
 
+  void _updateLandingSelection() {
+    final List<int> fields = reachableFields;
+    if (fields.isEmpty) { _selectedLanding = null; return; }
+    if (!fields.contains(_selectedLanding)) { _selectedLanding = fields.last; }
+  }
+
   // start every new turn with a random engineer card and clear previous crew
   void _nextRound() {
+    _selectedLanding = null;
     if (isGameOver) return;
 
     _round++;
 
     _crew.clear();
     _crew.add(_engineerDeck.draw());
+    _updateLandingSelection();
   }
 
   // player actions
@@ -96,21 +124,28 @@ class Game {
         _nextRound();
       } else {
         _message = "Recruited crew member: $card";
+        _updateLandingSelection();
       }
   }
 
   void fly() {
-    if (!canFly) return;
+    final int? landing = _selectedLanding;
+    if (landing == null || !canFly) return;
 
     final int previousPosition = position;
 
-    _position = min<int>(goal, position + crewValue);
+    _position = landing;
     _fuel--;
 
     final int distance = position - previousPosition;
     _message = "Travelled $distance fields.";
 
     _nextRound();
+  }
+
+  void selectLanding(int field) {
+    if (!reachableFields.contains(field)) return;
+    _selectedLanding = field;
   }
 
   void reset() {
@@ -120,11 +155,13 @@ class Game {
     _research = 0;
     _busts = 0;
     _message = "Recruit a crew!";
+    _selectedLanding = null;
     
     _crew.clear();
     _crew.add(BASE_VALUE);
 
     _navigatorDeck.reset();
     _engineerDeck.reset();
+    _updateLandingSelection();
   }
 }

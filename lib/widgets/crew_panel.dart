@@ -14,11 +14,15 @@ class CrewPanel extends StatelessWidget {
   final bool canFly;
   final String message;
   final GameStatus gameStatus;
+  final List<int> reachableFields;
+  final int? selectedLanding;
+  final int selectedFlightDistance;
 
   // Callbacks
   final ValueChanged<DeckKind> onRecruit;
   final VoidCallback onFly;
   final VoidCallback onReset;
+  final ValueChanged<int> onLandingSelected;
 
   const CrewPanel({
     super.key,
@@ -34,6 +38,10 @@ class CrewPanel extends StatelessWidget {
     required this.onRecruit,
     required this.onFly,
     required this.onReset,
+    required this.reachableFields,
+    required this.selectedLanding,
+    required this.selectedFlightDistance,
+    required this.onLandingSelected,
   });
 
   bool get isGameOver => gameStatus != GameStatus.ongoing;
@@ -74,11 +82,25 @@ class CrewPanel extends StatelessWidget {
               child: const Text("Recruit Engineer (5-10)")
             ),
 
+            if (!isGameOver) ...[
+              const SizedBox(height: 16),
+              const Text("Select field to land on"),
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final field in reachableFields)
+                  ChoiceChip(label: Text("$field"), selected: selectedLanding == field, onSelected: (selected) { onLandingSelected(field); },)
+                ],
+              )
+            ],
             // turn player options
             const SizedBox(height: 16),
             FilledButton(
               onPressed: canFly ? onFly : null,
-               child: Text("Fly $crewValue fields")
+               child: Text("Fly $selectedFlightDistance fields")
             ),
 
             const SizedBox(height: 16),

@@ -1,7 +1,13 @@
 import 'package:flutter/material.dart';
+
 import '../game/game.dart';
 import '../game/deck.dart';
 import '../game/level_data.dart';
+
+import '../widgets/space_board.dart';
+import '../widgets/crew_card.dart';
+import '../widgets/crew_panel.dart';
+import '../widgets/game_info.dart';
 
 class GameScreen extends StatefulWidget {
   final LevelData level;
@@ -27,88 +33,41 @@ class _GameScreenState extends State<GameScreen> {
 
   // callbacks
   void _recruit(DeckKind kind) {
-    setState(() {
-      _game.recruit(kind);
-    });
+    setState(() => _game.recruit(kind));
   }
 
-  void _fly() {
-    setState(() {
-      _game.fly();
-    });
-  }
-
-  void _reset() {
-    setState(() {
-      _game.reset();
-    });
-  }
+  void _fly() { setState(_game.fly); }
+  void _reset() { setState(_game.reset); }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text("Level ${_game.level.id}: ${_game.level.name}"),
-            const SizedBox(height: 16),
-
-            Text("Round: ${_game.round}"),
-            Text("Fuel: ${_game.fuel}"),
-            Text("Research: ${_game.research}"),
-            Text("Position: ${_game.position} / ${_game.goal}"),
-
-            const SizedBox(height: 24),
-            Text("Crew: ${_game.crewValue} / ${Game.MAX_CREW_VALUE}"),
-
-            // temp crew card visualization
-            // TODO: replace with actual card assets
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                for (final card in _game.crew)
-                  Card(
-                    child: Padding(padding: const EdgeInsets.all(16),
-                    child: Text("$card"),
-                    )
-                  )
-              ],
-            ),
-
-            const SizedBox(height: 16),
-            Text("Navigators: ${_game.navigatorRemaining} cards"),
-            ElevatedButton(
-              onPressed: _game.canRecruit ? () => _recruit(DeckKind.navigator) : null,
-              child: const Text("Recruit Navigator (1-4)")
-            ),
-
-            const SizedBox(height: 16),
-            Text("Engineers: ${_game.engineerRemaining} cards"),
-            ElevatedButton(
-              onPressed: _game.canRecruit ? () => _recruit(DeckKind.engineer) : null,
-              child: const Text("Recruit Engineer (5-10)")
-            ),
-
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _game.canFly ? _fly : null,
-               child: Text("Fly ${_game.crewValue} fields")
+      appBar: AppBar(title: Text(_game.level.name)),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                flex: 3,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    GameInfo(round: _game.round, fuel: _game.fuel, goal: _game.goal, position: _game.position, research: _game.research),
+                    const SizedBox(height: 16),
+                    Expanded(child: SpaceBoard(goal: _game.goal, position: _game.position))
+                  ],
+                )
               ),
-
-              const SizedBox(height: 16),
-              Text(_game.message),
-
-              if (!_game.isGameOver) OutlinedButton(onPressed: _reset, child: const Text("Reset Game")),
-              if (_game.isGameOver) ...[
-                const SizedBox(height: 24),
-
-                Text(_game.gameStatus == GameStatus.won ? "Mission Completed!" : "Mission failed..."),
-                ElevatedButton(onPressed: _reset, child: const Text("Play Again")),
-              ],
-          ],
-      ),)
+              const SizedBox(width: 16),
+              const VerticalDivider(),
+              const SizedBox(width: 16),
+              Expanded(flex: 2, child: CrewPanel(crew: _game.crew, crewValue: _game.crewValue, maxCrewValue: Game.MAX_CREW_VALUE, navigatorRemaining: _game.navigatorRemaining, engineerRemaining: _game.engineerRemaining, canRecruit: _game.canRecruit, canFly: _game.canFly, message: _game.message, gameStatus: _game.gameStatus, onFly: _fly, onRecruit: _recruit, onReset: _reset))
+            ],
+          )
+        ),
+      )
     );
   }
 }
